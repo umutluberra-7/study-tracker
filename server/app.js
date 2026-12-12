@@ -1,4 +1,5 @@
 import express from 'express';
+import coursesRouter from './routes/courses.js';
 import notFound from './middleware/notFound.js';
 import errorHandler from './middleware/errorHandler.js';
 
@@ -10,7 +11,7 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-// Routers will be mounted here: app.use('/api/courses', ...), app.use('/api/tasks', ...)
+app.use('/api/courses', coursesRouter);
 
 // These two must stay LAST
 app.use(notFound);
