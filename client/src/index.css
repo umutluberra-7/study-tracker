@@ -62,3 +62,15 @@ button:disabled {
 a {
   color: #245a9b;
 }
+
+section > button {
+  margin-bottom: 1rem;
+}
+
+.error {
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  padding: 12px;
+  border-radius: 5px;
+}

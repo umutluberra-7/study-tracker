@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { getCourses } from '../api/courses.js';
+import { getCourses, createCourse } from '../api/courses.js';
 import {
   getTasks,
   createTask,
@@ -8,6 +8,7 @@ import {
   deleteTask,
 } from '../api/tasks.js';
 import TaskForm from '../components/TaskForm.jsx';
+import CourseForm from '../components/CourseForm.jsx';
 import TaskList from '../components/TaskList.jsx';
 
 const LIMIT = 5;
@@ -72,6 +73,11 @@ export default function TasksPage() {
 
   function reload() {
     setRevision((previous) => previous + 1);
+  }
+
+  async function handleCreateCourse(data) {
+    const newCourse = await createCourse(data);
+    setCourses((previous) => [...previous, newCourse]);
   }
 
   async function handleCreate(data) {
@@ -193,6 +199,8 @@ export default function TasksPage() {
           Next
         </button>
       </div>
+
+      <CourseForm onCreate={handleCreateCourse} />
 
       <h2>Courses</h2>
       <ul>
