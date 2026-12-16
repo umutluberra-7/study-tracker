@@ -6,3 +6,59 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color
 .error { color: #b00020; background: #fdecee; padding: 0.5rem 0.75rem; border-radius: 6px; }
 .muted { color: #666; }
 button { cursor: pointer; }
+
+form, .task-item {
+  background: white;
+  padding: 1rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+input, select, button {
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+}
+
+button {
+  background: #263b59;
+  color: white;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.filters, .pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 1rem 0;
+}
+
+.task-list {
+  list-style: none;
+  padding: 0;
+}
+
+.task-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+a {
+  color: #245a9b;
+}
