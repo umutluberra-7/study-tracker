@@ -549,8 +549,251 @@ The seed script uses upserts and natural keys to avoid
 creating duplicate courses and tasks.
 
 
+
+### Additional test: Clean clone verification
+
+On December 17, 2026, I cloned the repository into a
+separate directory and configured a new .env file
+with a newly generated MongoDB password.
+
+The following commands were used:
+
+```bash
+git clone https://github.com/umutluberra-7/study-tracker.git study-tracker-clean-test
+cd study-tracker-clean-test
+cp .env.example .env
+```
+
+After configuring the environment variables:
+
+```bash
+docker compose up -d --build
+docker compose ps
+curl -i http://localhost:8080/api/health
+```
+
+MongoDB and the API became healthy, nginx started
+successfully, and a new MongoDB volume was created.
+The build reused existing Docker cache layers.
+
+Actual health response:
+
+```text
+HTTP/1.1 200 OK
+{"status":"ok"}
+```
+
+The seed script was executed twice:
+
+```bash
+docker compose exec api node seed.js
+docker compose exec api node seed.js
+```
+
+Actual output:
+
+```text
+Seed finished: 3 new course(s), 7 new task(s).
+Seed finished: 0 new course(s), 0 new task(s).
+```
+
+The courses endpoint returned three courses and
+the tasks endpoint returned seven tasks.
+
+Browser verification:
+
+- The application loaded successfully.
+- Three courses and seven tasks were displayed.
+- The WEB101 course page opened correctly.
+- Four WEB101 tasks were displayed.
+- Refreshing the course page did not produce a 404 error.
+
+The clean clone test was successful.
+
 ## Reasoning questions
+
+### 1. Why are app.js and server.js separate files?
+
+I think separating these files makes the backend easier
+to understand and maintain. The app.js file contains the
+Express application, routes and middleware, while server.js
+handles the database connection and starts the server.
+This also makes it possible to test the Express application
+without starting the actual server.
+
+### 2. Why must the error-handling middleware be registered last?
+
+Express processes middleware in the order it is registered.
+If the error handler is placed before the routers, it cannot
+catch errors passed from those later routes.
+Having one error handler also means I do not need to write
+a different error response in every route.
+During my curl tests, I could see that different errors
+returned the same JSON structure.
+
+### 3. Why does refreshing a client-side route cause a 404, and how does try_files fix it?
+
+When I open a course page through React Router, React handles
+the navigation without requesting a new HTML file.
+However, refreshing the page sends the URL directly to nginx.
+There is no actual file for that course URL, so nginx would
+normally return a 404.
+The try_files configuration returns index.html instead,
+allowing React Router to display the correct page.
+I checked this by refreshing the WEB101 course page.
+
+### 4. Why does the API connect to mongo:27017 instead of localhost?
+
+Inside a Docker container, localhost refers to that container
+itself, not to my computer or another container.
+Since MongoDB runs in a separate container, the API needs
+to use the mongo service name.
+Docker Compose allows the containers to find each other
+through their service names on the internal network.
+
+### 5. Why should the database have no published port?
+
+MongoDB only needs to communicate with the API, so there
+is no reason to expose its port to the outside world.
+Publishing the database port would create an unnecessary
+security risk.
+Docker can configure its own networking and firewall rules,
+so relying only on the host firewall may not be enough.
+In my project, only nginx publishes a port, and MongoDB
+also requires authentication.
+
+### 6. Serving React from Express versus nginx
+
+For a small project, I would consider serving the React
+build directly from Express because it is simpler to manage.
+However, nginx is designed to serve static files efficiently
+and can also work as a reverse proxy.
+For a larger application, I would prefer separating the
+frontend and backend responsibilities.
+In this project, nginx serves React and forwards API
+requests to Express.
+
+### 7. What is the difference between docker compose down and docker compose down -v?
+
+The normal docker compose down command removes the
+containers and network but keeps the named volume.
+Adding -v also removes the Compose-managed named volume,
+which would delete the stored MongoDB data in this project.
+I tested the normal down command by creating a task,
+restarting the containers and checking that the same
+task was still available.
 
 ## Self-study notes
 
+### 1. Waiting for MongoDB in Docker Compose
+
+Starting a container does not always mean its service is ready.
+A healthcheck checks whether MongoDB is ready to accept requests.
+With depends_on and service_healthy, the API waits for MongoDB.
+Another option is retrying the database connection in the application.
+I used the healthcheck approach in my Compose configuration.
+
+Reference: https://docs.docker.com/compose/how-tos/startup-order/
+
+### 2. Pagination with Mongoose
+
+The sort method keeps the results in a consistent order.
+The skip method skips records from previous pages.
+The limit method controls how many records are returned.
+The countDocuments method gives the total number of matching records.
+I used a maximum limit of 50 to avoid unnecessarily large requests.
+
+Reference: https://mongoosejs.com/docs/api/query.html
+
+### 3. Docker Compose environment handling
+
+The env_file option loads environment variables into a container.
+The environment option defines variables passed to a service.
+Variable interpolation replaces expressions such as ${VARIABLE}
+with values available to Compose, including those from the root .env.
+In my project, I used interpolation and environment to configure MongoDB.
+
+Reference: https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/
+
 ## Challenges
+
+### Organizing the backend
+
+One part of this project was separating the backend into
+different files instead of putting everything in one place.
+Working with models, routers, middleware and configuration
+helped me understand the purpose of each part of the application.
+It also made it easier to work on one feature at a time.
+
+### Testing API errors
+
+Testing the API took some time because I needed to check
+more than just successful requests.
+I sent invalid JSON, invalid IDs and duplicate course codes
+using curl and checked the returned status codes.
+Seeing the actual responses in the terminal helped me
+understand why consistent error handling is useful.
+
+### Docker networking and configuration
+
+The Docker part involved several things working together:
+the React client, Express API and MongoDB.
+An important difference was that localhost inside a container
+does not work the same way as localhost on my computer.
+Using service names, environment variables and healthchecks
+helped the services communicate and start in the correct order.
+
+### React Router and nginx
+
+I tested the course page by opening it directly in the
+browser and refreshing it.
+The nginx configuration needed to support React Router
+while still forwarding API requests to Express.
+Checking the page in the Docker environment helped me
+understand the purpose of the try_files fallback.
+
+### Checking what happens when the API stops
+
+I stopped only the API container and sent another request
+through nginx.
+The response was 502 Bad Gateway.
+After starting the API again, the health endpoint returned
+200 OK.
+This test showed me the difference between nginx being
+available and the backend actually being available.
+
+### Keeping database records
+
+I wanted to check whether my data would disappear after
+removing the containers.
+I created a test task, ran docker compose down and started
+the application again.
+The task was still there with the same ID.
+This was a useful way to see how a Docker volume works.
+
+### Testing the project from a clean clone
+
+Before finishing the assignment, I cloned my GitHub
+repository into a separate folder on my Mac.
+I created a new environment file and started the Docker stack
+with a new database volume.
+The first seed created three courses and seven tasks,
+while the second seed created no additional records.
+I also checked the application and course page in the browser.
+
+### Git and the development process
+
+I worked on the project in stages over several days,
+starting with the backend and continuing with the frontend,
+Docker configuration and documentation.
+I used Git commits to keep track of these stages.
+Before finishing, I also checked that my real environment
+files, dependencies and generated files were not tracked.
+
+### Final thoughts
+
+This assignment helped me connect different parts of web
+development in a single project.
+The testing process was especially useful because it showed
+how the application behaves when something goes wrong,
+not only when everything works correctly.
